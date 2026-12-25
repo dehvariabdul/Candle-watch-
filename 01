@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Candle Watch</title>
+<style>
+body{background:#000;color:#fff;font-family:sans-serif;text-align:center;padding:15px}
+.top{background:#0a2a1a;border:1px solid #00ff88;border-radius:15px;padding:15px;margin:10px;text-align:right}
+.tabs{display:flex;gap:5px;justify-content:center;margin:15px 0}
+.tabs button{background:#222;color:#fff;border:none;padding:10px 14px;border-radius:10px;font-size:16px}
+.tabs button.on{background:#00ff88;color:#000}
+.box{background:#111;border:1px solid #222;border-radius:15px;padding:15px;margin:10px;text-align:right}
+.green{color:#00ff88}.red{color:#ff3b30}
+.bar{height:10px;background:#222;border-radius:10px;margin:10px 0}
+.fill{height:10px;background:#00ff88;border-radius:10px}
+button.big{background:#00ff88;border:none;padding:12px;width:100%;border-radius:10px;font-size:18px;margin-top:10px}
+.line{border-bottom:1px solid #222;padding:6px 0}
+</style></head>
+<body>
+<h2>Candle Watch</h2>
+<p id="clock">--:--:--</p>
+<div class="top" id="together">در حال حساب...</div>
+<div class="tabs">
+<button id="t1" onclick="show('hour')">ساعتی</button>
+<button id="t2" onclick="show('day')" class="on">روزانه</button>
+<button id="t3" onclick="show('week')">هفتگی</button>
+<button id="t4" onclick="show('month')">ماهانه</button>
+</div>
+<div id="list"></div>
+<button class="big">دیدم، تأیید می کنم</button>
+<script>
+var tab='day';
+function show(x){tab=x;document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));if(x=='hour')document.getElementById('t1').classList.add('on');if(x=='day')document.getElementById('t2').classList.add('on');if(x=='week')document.getElementById('t3').classList.add('on');if(x=='month')document.getElementById('t4').classList.add('on');update();}
+function fmt(ms){var s=Math.floor(ms/1000);var h=Math.floor(s/3600);var m=Math.floor((s%3600)/60);var sec=s%60;return String(h).padStart(2,'0')+":"+String(m).padStart(2,'0')+":"+String(sec).padStart(2,'0');}
+function update(){
+var now=new Date();
+document.getElementById("clock").innerText=now.toLocaleTimeString("fa-IR");
+var day=24*3600*1000; var hour=3600*1000;
+var epoch=Date.UTC(1970,0,1);
+var utcMid=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+var daysSince=Math.floor((utcMid-epoch)/day);
+function mk(name,cat,periodMs,start){
+var passed=now.getTime()-start;
+var p=Math.floor(passed/periodMs*100);
+if(p<0)p=0; if(p>100)p=100;
+var nextClose=start+Math.ceil((now.getTime()-start)/periodMs)*periodMs;
+if(nextClose<=now.getTime()) nextClose+=periodMs;
+return {name:name,cat:cat,p:p,left:periodMs-passed,close:start+periodMs,nextClose:nextClose};
+}
+var items=[];
+[1,2,4,6,8,12].forEach(function(h){
+var start=Math.floor(now.getTime()/(h*hour))*(h*hour);
+items.push(mk(h+" ساعته",'hour',h*hour,start));
+});
+[1,2,3,5,15].forEach(function(d){
+var start=(daysSince-Math.floor(daysSince%d))*day+epoch;
+items.push(mk(d+" روزه",'day',d*day,start));
+});
+var dow=(now.getUTCDay()+6)%7;
+var weekStart=utcMid-dow*day;
+items.push(mk("1 هفته",'week',7*day,weekStart));
+var monthStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1);
+var nextMonth=Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1);
+items.push({name:"1 ماه",cat:'month',p:Math.floor((now.getTime()-monthStart)/(nextMonth-monthStart)*100),left:nextMonth-now.getTime(),close:nextMonth,nextClose:nextMonth});
+var m3Start=Date.UTC(now.getUTCFullYear(),Math.floor(now.getUTCMonth()/3)*3,1);
+var m3Next=Date.UTC(now.getUTCFullYear(),Math.floor(now.getUTCMonth()/3)*3+3,1);
+items.push({name:"3 ماه",cat:'month',p:Math.floor((now.getTime()-m3Start)/(m3Next-m3Start)*100),left:m3Next-now.getTime(),close:m3Next,nextClose:m3Next});
+var groups={};
+items.forEach(function(it){var k=it.nextClose; if(!groups[k])groups[k]=[]; groups[k].push(it);});
+var keys=Object.keys(groups).map(Number).sort(function(a,b){return a-b;});
+var found=null;
+for(var i=0;i<keys.length;i++){ if(groups[keys[i]].length>=2){found=keys[i]; break;} }
+if(found){
+var d=new Date(found);
+var left=found-now.getTime();
+var html="<b>بسته شدن بعدی با هم:</b><br>ساعت بسته شدن: "+d.toLocaleTimeString("fa-IR")+"<br>باقی مانده: "+fmt(left)+"<br><br>";
+groups[found].forEach(function(it){ html+="<div class='line'>"+it.name+" - باقی مانده "+fmt(it.nextClose-now.getTime())+"</div>"; });
+document.getElementById("together").innerHTML=html;
+}
+var html2="";
+items.filter(x=>x.cat==tab).forEach(function(it){
+html2+='<div class="box"><div>'+it.name+'</div><div><span class="green">'+it.p+' درصد</span></div><div class="bar"><div class="fill" style="width:'+it.p+'%"></div></div><div class="red">باقی مانده '+fmt(it.left)+'</div></div>';
+});
+document.getElementById("list").innerHTML=html2;
+}
+setInterval(update,1000); update();
+</script></body></html>
